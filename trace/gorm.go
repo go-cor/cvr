@@ -17,7 +17,7 @@ func (p *Provider) RegisterGORM(db *gorm.DB) error {
 	if p == nil || p.tp == nil {
 		return errors.New("trace: Provider 未初始化")
 	}
-	return db.Use(gormPlugin{p.tp.Tracer("github.com/go-cor/cvr/trace/gorm")})
+	return db.Use(gormPlugin{tracer: p.tp.Tracer("github.com/go-cor/cvr/trace/gorm")})
 }
 
 type gormPlugin struct{ tracer trace.Tracer }
@@ -32,12 +32,12 @@ func (p gormPlugin) Initialize(db *gorm.DB) error {
 		name          string
 		before, after register
 	}{
-		{"gorm.create", c.Create().Before("*").Register, c.Create().After("*").Register},
-		{"gorm.query", c.Query().Before("*").Register, c.Query().After("*").Register},
-		{"gorm.update", c.Update().Before("*").Register, c.Update().After("*").Register},
-		{"gorm.delete", c.Delete().Before("*").Register, c.Delete().After("*").Register},
-		{"gorm.raw", c.Raw().Before("*").Register, c.Raw().After("*").Register},
-		{"gorm.row", c.Row().Before("*").Register, c.Row().After("*").Register},
+		{name: "gorm.create", before: c.Create().Before("*").Register, after: c.Create().After("*").Register},
+		{name: "gorm.query", before: c.Query().Before("*").Register, after: c.Query().After("*").Register},
+		{name: "gorm.update", before: c.Update().Before("*").Register, after: c.Update().After("*").Register},
+		{name: "gorm.delete", before: c.Delete().Before("*").Register, after: c.Delete().After("*").Register},
+		{name: "gorm.raw", before: c.Raw().Before("*").Register, after: c.Raw().After("*").Register},
+		{name: "gorm.row", before: c.Row().Before("*").Register, after: c.Row().After("*").Register},
 	} {
 		if err := op.before(p.Name()+":start", p.start(op.name)); err != nil {
 			return err
@@ -58,27 +58,48 @@ type gormSpan struct {
 	prev        *gormSpan
 }
 
-// start 逐层保存上下文，嵌套操作继承当前 span。
+// start 从当前语句上下文创建子 span。
 func (p gormPlugin) start(name string) func(*gorm.DB) {
 	return func(db *gorm.DB) {
 		stmt := db.Statement
-		key := gormSpanKey{stmt}
-		v, _ := stmt.Settings.Load(key)
-		prev, _ := v.(*gormSpan)
 		ctx, span := p.tracer.Start(stmt.Context, name, trace.WithSpanKind(trace.SpanKindClient))
-		stmt.Settings.Store(key, &gormSpan{stmt.Context, ctx, span, prev})
-		stmt.Context = ctx
+		pushGORMSpan(stmt, ctx, span)
 	}
 }
 
-// endGORM 只结束本层 span，保留其他回调替换的上下文。
+// endGORM 只标记失败状态，不记录错误内容。
 func endGORM(db *gorm.DB) {
-	stmt := db.Statement
-	key := gormSpanKey{stmt}
+	span := popGORMSpan(db.Statement)
+	if span == nil {
+		return
+	}
+	if db.Error != nil && !errors.Is(db.Error, gorm.ErrRecordNotFound) {
+		span.SetStatus(codes.Error, "")
+	}
+	span.End()
+}
+
+// pushGORMSpan 保存本层上下文，供嵌套操作继承。
+func pushGORMSpan(stmt *gorm.Statement, ctx context.Context, span trace.Span) {
+	key := gormSpanKey{stmt: stmt}
+	v, _ := stmt.Settings.Load(key)
+	prev, _ := v.(*gormSpan)
+	stmt.Settings.Store(key, &gormSpan{
+		parent: stmt.Context,
+		ctx:    ctx,
+		span:   span,
+		prev:   prev,
+	})
+	stmt.Context = ctx
+}
+
+// popGORMSpan 只恢复本层设置的上下文，保留其他回调的替换。
+func popGORMSpan(stmt *gorm.Statement) trace.Span {
+	key := gormSpanKey{stmt: stmt}
 	v, _ := stmt.Settings.LoadAndDelete(key)
 	s, ok := v.(*gormSpan)
 	if !ok {
-		return
+		return nil
 	}
 	if s.prev != nil {
 		stmt.Settings.Store(key, s.prev)
@@ -86,8 +107,5 @@ func endGORM(db *gorm.DB) {
 	if stmt.Context == s.ctx {
 		stmt.Context = s.parent
 	}
-	if db.Error != nil && !errors.Is(db.Error, gorm.ErrRecordNotFound) {
-		s.span.SetStatus(codes.Error, "")
-	}
-	s.span.End()
+	return s.span
 }
