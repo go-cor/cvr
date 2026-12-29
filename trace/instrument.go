@@ -9,16 +9,24 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
+	oteltrace "go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc/stats"
 )
 
-// Gin 将入站链路写入 c.Request.Context()。
-func (p *Provider) Gin() gin.HandlerFunc {
-	return otelgin.Middleware(p.service,
+// Gin 建立入站 Span 并在业务处理前设置 X-Trace-ID，使用 r.Use(p.Gin()...) 注册。
+func (p *Provider) Gin() gin.HandlersChain {
+	middleware := otelgin.Middleware(p.service,
 		otelgin.WithTracerProvider(p.tp),
 		otelgin.WithPropagators(propagation.TraceContext{}),
 		otelgin.WithMeterProvider(noop.NewMeterProvider()),
 	)
+	return gin.HandlersChain{middleware, setTraceIDHeader}
+}
+
+func setTraceIDHeader(c *gin.Context) {
+	if sc := oteltrace.SpanContextFromContext(c.Request.Context()); sc.IsValid() {
+		c.Header("X-Trace-ID", sc.TraceID().String())
+	}
 }
 
 // HTTPTransport 包装出站传输，调用方需关闭响应体。
