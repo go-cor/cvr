@@ -10,7 +10,7 @@ import (
 	"go.opentelemetry.io/otel/metric/noop"
 	"go.opentelemetry.io/otel/propagation"
 	oteltrace "go.opentelemetry.io/otel/trace"
-	"google.golang.org/grpc/stats"
+	"google.golang.org/grpc"
 )
 
 // Gin 建立入站 Span 并在业务处理前设置 X-Trace-ID，使用 r.Use(p.Gin()...) 注册。
@@ -38,14 +38,14 @@ func (p *Provider) HTTPTransport(base http.RoundTripper) http.RoundTripper {
 	)
 }
 
-// GRPCClientHandler 配合 grpc.WithStatsHandler 使用。
-func (p *Provider) GRPCClientHandler() stats.Handler {
-	return otelgrpc.NewClientHandler(p.grpcOptions()...)
+// GRPCClient 返回可直接传给 grpc.NewClient 的追踪选项。
+func (p *Provider) GRPCClient() grpc.DialOption {
+	return grpc.WithStatsHandler(otelgrpc.NewClientHandler(p.grpcOptions()...))
 }
 
-// GRPCServerHandler 配合 grpc.StatsHandler 使用。
-func (p *Provider) GRPCServerHandler() stats.Handler {
-	return otelgrpc.NewServerHandler(p.grpcOptions()...)
+// GRPCServer 返回可直接传给 grpc.NewServer 的追踪选项。
+func (p *Provider) GRPCServer() grpc.ServerOption {
+	return grpc.StatsHandler(otelgrpc.NewServerHandler(p.grpcOptions()...))
 }
 
 func (p *Provider) grpcOptions() []otelgrpc.Option {

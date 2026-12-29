@@ -49,26 +49,43 @@ func (p gormPlugin) Initialize(db *gorm.DB) error {
 	return nil
 }
 
-type gormSpanKey struct{}
+// GORM 克隆 Statement 时会复制 Settings，按原语句隔离回调栈。
+type gormSpanKey struct{ stmt *gorm.Statement }
 
 type gormSpan struct {
-	parent context.Context
-	span   trace.Span
+	parent, ctx context.Context
+	span        trace.Span
+	prev        *gormSpan
 }
 
 // start 逐层保存上下文，嵌套操作继承当前 span。
 func (p gormPlugin) start(name string) func(*gorm.DB) {
 	return func(db *gorm.DB) {
-		parent := db.Statement.Context
-		ctx, span := p.tracer.Start(parent, name, trace.WithSpanKind(trace.SpanKindClient))
-		db.Statement.Context = context.WithValue(ctx, gormSpanKey{}, gormSpan{parent, span})
+		stmt := db.Statement
+		key := gormSpanKey{stmt}
+		v, _ := stmt.Settings.Load(key)
+		prev, _ := v.(*gormSpan)
+		ctx, span := p.tracer.Start(stmt.Context, name, trace.WithSpanKind(trace.SpanKindClient))
+		stmt.Settings.Store(key, &gormSpan{stmt.Context, ctx, span, prev})
+		stmt.Context = ctx
 	}
 }
 
-// endGORM 恢复调用方上下文，只标记失败状态。
+// endGORM 只结束本层 span，保留其他回调替换的上下文。
 func endGORM(db *gorm.DB) {
-	s := db.Statement.Context.Value(gormSpanKey{}).(gormSpan)
-	db.Statement.Context = s.parent
+	stmt := db.Statement
+	key := gormSpanKey{stmt}
+	v, _ := stmt.Settings.LoadAndDelete(key)
+	s, ok := v.(*gormSpan)
+	if !ok {
+		return
+	}
+	if s.prev != nil {
+		stmt.Settings.Store(key, s.prev)
+	}
+	if stmt.Context == s.ctx {
+		stmt.Context = s.parent
+	}
 	if db.Error != nil && !errors.Is(db.Error, gorm.ErrRecordNotFound) {
 		s.span.SetStatus(codes.Error, "")
 	}
