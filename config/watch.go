@@ -10,8 +10,7 @@ import (
 	clientv3 "go.etcd.io/etcd/client/v3"
 )
 
-// WatchEtcd 阻塞监听单键，将初值和后续有效 PUT 解码为独立的结构体 T，按序串行调用 apply。
-// 仅后续 PUT 解码失败时告警并跳过；初值失败、删除、回调失败、监听中断、取消或客户端关闭时返回错误。
+// WatchEtcd 按序应用初始配置和有效更新，跳过删除和无效更新。
 func WatchEtcd[T any](ctx context.Context, client *clientv3.Client, key string, apply func(T) error) error {
 	switch {
 	case client == nil || client.Watcher == nil || client.Ctx() == nil:
@@ -95,7 +94,8 @@ func WatchEtcd[T any](ctx context.Context, client *clientv3.Client, key string, 
 		}
 		for _, event := range update.Events {
 			if event.GetType() == clientv3.EventTypeDelete {
-				return errors.New("config: etcd 配置已删除")
+				slog.Warn("config: etcd 配置已删除，继续监听", "revision", event.GetKv().GetModRevision())
+				continue
 			}
 			if event.GetKv() == nil || event.Type != clientv3.EventTypePut {
 				return errors.New("config: 无效的 etcd 配置事件")

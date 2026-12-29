@@ -4,7 +4,6 @@ go 1.27.4
 
 require (
 	github.com/gin-gonic/gin v1.13.0
-	github.com/goccy/go-yaml v1.19.2
 	go.etcd.io/etcd/api/v3 v3.7.5
 	go.etcd.io/etcd/client/v3 v3.7.5
 	google.golang.org/grpc v1.86.0
@@ -24,6 +23,7 @@ require (
 	github.com/go-playground/universal-translator v0.18.2 // indirect
 	github.com/go-playground/validator/v10 v10.30.6 // indirect
 	github.com/goccy/go-json v0.12.0 // indirect
+	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.35.0 // indirect
 	github.com/jinzhu/inflection v1.0.0 // indirect
