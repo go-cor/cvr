@@ -66,8 +66,7 @@ func HandleError(c *gin.Context, err error, defaultMsg string) bool {
 
 	status := http.StatusInternalServerError
 	var msg string
-	var business *Response
-	if errors.As(err, &business) && business != nil {
+	if business, ok := errors.AsType[*Response](err); ok && business != nil {
 		switch business.Code {
 		case CodeClientErr:
 			status, msg = http.StatusBadRequest, business.Msg

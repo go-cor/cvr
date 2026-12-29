@@ -60,7 +60,7 @@ func getFieldMeta(t reflect.Type) []fieldMeta {
 			continue
 		}
 		fm := fieldMeta{name: f.Name, offset: f.Offset, kind: f.Type.Kind(), typ: f.Type}
-		if fm.kind == reflect.Ptr {
+		if fm.kind == reflect.Pointer {
 			fm.elemKind = fm.typ.Elem().Kind()
 			fm.elemTyp = fm.typ.Elem()
 		}
@@ -89,7 +89,7 @@ func ForStruct(s interface{}, fn func(name string, value interface{})) {
 		return
 	}
 	rv := reflect.ValueOf(s)
-	if rv.Kind() != reflect.Ptr || rv.IsNil() {
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
 		return
 	}
 	rv = rv.Elem()
@@ -97,7 +97,7 @@ func ForStruct(s interface{}, fn func(name string, value interface{})) {
 		return
 	}
 	// ✅ 关键：立即转为 unsafe.Pointer 作为 GC root
-	base := unsafe.Pointer(rv.UnsafeAddr())
+	base := rv.Addr().UnsafePointer()
 	walkStruct(base, rv.Type(), "", fn, make(map[unsafe.Pointer]struct{}))
 	// 无需 KeepAlive：base 作为参数贯穿调用链，GC 自动保护
 }
@@ -113,7 +113,7 @@ func walkStruct(basePtr unsafe.Pointer, t reflect.Type, prefix string,
 
 	for _, f := range getFieldMeta(t) {
 		// ✅ 安全：单表达式内完成 uintptr 转换（符合 unsafe 规则）
-		fieldPtr := unsafe.Pointer(uintptr(basePtr) + f.offset)
+		fieldPtr := unsafe.Add(basePtr, f.offset)
 		name := buildName(prefix, f.name)
 
 		if isBasic(f.kind) {
@@ -124,7 +124,7 @@ func walkStruct(basePtr unsafe.Pointer, t reflect.Type, prefix string,
 		}
 
 		switch f.kind {
-		case reflect.Ptr:
+		case reflect.Pointer:
 			ptrVal := *(*unsafe.Pointer)(fieldPtr) // 保持 unsafe.Pointer
 			if ptrVal == nil {
 				continue
