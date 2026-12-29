@@ -32,34 +32,52 @@ func LoadFile(path string, dst any) error {
 
 // LoadEtcd 使用调用方的客户端读取指定键的 YAML 或 JSON，成功后整体替换 dst 指向的结构体。
 func LoadEtcd(ctx context.Context, client *clientv3.Client, key string, dst any) error {
-	if ctx == nil {
-		return errors.New("config: context 不能为空")
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	if client == nil || client.KV == nil {
-		return errors.New("config: 无效的 etcd 客户端")
-	}
-	if strings.TrimSpace(key) == "" {
-		return errors.New("config: etcd 配置键不能为空")
-	}
 	target, err := structTarget(dst)
 	if err != nil {
 		return err
 	}
-	resp, err := client.Get(ctx, key)
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return ctxErr
-	}
+	resp, err := getEtcd(ctx, client, key)
 	if err != nil {
-		return errors.New("config: 读取 etcd 配置失败")
-	}
-	if resp == nil || len(resp.Kvs) != 1 || resp.Kvs[0] == nil {
-		return errors.New("config: 未取得唯一的 etcd 配置")
+		return err
 	}
 	return decode(ctx, resp.Kvs[0].Value, target)
 }
+
+// getEtcd 精确读取单键，保留同一次读取的快照修订号。
+func getEtcd(ctx context.Context, client *clientv3.Client, key string) (*clientv3.GetResponse, error) {
+	if ctx == nil {
+		return nil, errors.New("config: context 不能为空")
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if client == nil || client.KV == nil {
+		return nil, errors.New("config: 无效的 etcd 客户端")
+	}
+	if strings.TrimSpace(key) == "" {
+		return nil, errors.New("config: etcd 配置键不能为空")
+	}
+	resp, err := client.Get(ctx, key)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return nil, ctxErr
+	}
+	if err != nil {
+		return nil, &configError{"读取 etcd 配置失败", err}
+	}
+	if resp == nil || len(resp.Kvs) != 1 || resp.Kvs[0] == nil {
+		return nil, errors.New("config: 未取得唯一的 etcd 配置")
+	}
+	return resp, nil
+}
+
+// 保留可检查的原始错误，但不把可能含配置值的错误文本带入日志。
+type configError struct {
+	message string
+	cause   error
+}
+
+func (e *configError) Error() string { return "config: " + e.message }
+func (e *configError) Unwrap() error { return e.cause }
 
 func structTarget(dst any) (reflect.Value, error) {
 	v := reflect.ValueOf(dst)
