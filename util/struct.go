@@ -22,6 +22,7 @@ var (
 	basicMask  uint64
 )
 
+// init 初始化支持的基础类型位掩码
 func init() {
 	kinds := []reflect.Kind{
 		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
@@ -33,10 +34,12 @@ func init() {
 	}
 }
 
+// isBasic 判断是否为支持的基础类型
 func isBasic(k reflect.Kind) bool {
 	return k < 64 && ((basicMask>>k)&1) == 1
 }
 
+// getFieldMeta 获取并缓存结构体导出字段的元数据
 func getFieldMeta(t reflect.Type) []fieldMeta {
 	cacheMutex.RLock()
 	if f, ok := typeCache[t]; ok {
@@ -67,6 +70,7 @@ func getFieldMeta(t reflect.Type) []fieldMeta {
 	return fields
 }
 
+// buildName 用点号连接非空前缀和字段名
 func buildName(prefix, field string) string {
 	if prefix == "" {
 		return field
@@ -139,6 +143,7 @@ func walkStruct(basePtr unsafe.Pointer, t reflect.Type, prefix string,
 	}
 }
 
+// readBasic 按基础类型读取指针指向的值
 func readBasic(ptr unsafe.Pointer, kind reflect.Kind) interface{} {
 	switch kind {
 	case reflect.Int:
