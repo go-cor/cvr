@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 
-VERSION=v0.1.2
+VERSION=v0.1.3
 MESSAGE="$(git log -1 --pretty=%s main)"
 
 git push origin main
