@@ -4,6 +4,8 @@ go 1.27.4
 
 require (
 	github.com/gin-gonic/gin v1.13.0
+	github.com/redis/go-redis/extra/redisotel/v9 v9.24.1
+	github.com/redis/go-redis/v9 v9.24.1
 	go.etcd.io/etcd/api/v3 v3.7.5
 	go.etcd.io/etcd/client/v3 v3.7.5
 	go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.73.0
@@ -69,6 +71,7 @@ require (
 	github.com/pierrec/lz4/v4 v4.2.0 // indirect
 	github.com/quic-go/qpack v0.6.0 // indirect
 	github.com/quic-go/quic-go v0.67.0 // indirect
+	github.com/redis/go-redis/extra/rediscmd/v9 v9.24.1 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
 	github.com/shopspring/decimal v1.6.0 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
@@ -79,6 +82,7 @@ require (
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
 	go.opentelemetry.io/proto/otlp v1.12.0 // indirect
+	go.uber.org/atomic v1.12.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	golang.org/x/arch v0.34.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
