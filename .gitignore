@@ -1,15 +1,6 @@
 *.DS_Store
-node_modules/
-dist/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-**/*.log
-pnpm-lock.yaml
 
-tests/**/coverage/
-tests/e2e/reports
-selenium-debug.log
+**/*.log
 
 # Editor directories and files
 .idea
@@ -20,21 +11,5 @@ selenium-debug.log
 *.sln
 *.local
 *.zip
-public/assets
-public/tinymce/skins
-public/tinymce/tinymce.min.js
-public/tinymce/icons
-public/tinymce/models
-public/tinymce/themes
-public/tinymce/plugins/*
-!public/tinymce/plugins/formatpainter/
-!public/tinymce/plugins/formatpainter/**
-!public/tinymce/plugins/kityformula-editor/
-!public/tinymce/plugins/kityformula-editor/**
-public/MediaInfoModule.wasm
 
-auto-imports.d.ts
-components.d.ts
-package-lock.json
-yarn.lock
 /tem/test/
