@@ -22,6 +22,7 @@ require (
 	go.uber.org/zap v1.28.0
 	google.golang.org/grpc v1.86.0
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1
+	gorm.io/driver/postgres v1.6.3
 	gorm.io/gorm v1.31.3-0.20260914162115-b3d3bf219f02
 	gorm.io/plugin/opentelemetry v0.1.16
 )
@@ -95,5 +96,4 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gorm.io/driver/clickhouse v0.7.0 // indirect
 	gorm.io/driver/mysql v1.6.1 // indirect
-	gorm.io/driver/postgres v1.6.3 // indirect
 )
