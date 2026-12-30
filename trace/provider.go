@@ -63,7 +63,7 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	tp := sdktrace.NewTracerProvider(
 		sdktrace.WithResource(resource.NewWithAttributes(semconv.SchemaURL, semconv.ServiceName(cfg.ServiceName))),
 		sdktrace.WithSampler(sdktrace.ParentBased(sdktrace.TraceIDRatioBased(*cfg.SampleRatio))),
-		sdktrace.WithSpanProcessor(protocolProcessor{sdktrace.NewBatchSpanProcessor(exporter)}),
+		sdktrace.WithBatcher(exporter),
 	)
 	return &Provider{service: cfg.ServiceName, tp: tp}, nil
 }
