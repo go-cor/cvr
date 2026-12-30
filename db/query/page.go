@@ -4,8 +4,8 @@ import "gorm.io/gorm"
 
 // PaginationReq 分页请求。
 type PaginationReq struct {
-	Page     int `form:"page" binding:"omitempty,min=1"`
-	PageSize int `form:"pageSize" binding:"omitempty,min=1,max=100"`
+	Page     int `form:"page" validate:"omitempty,min=1" label:"页码"`
+	PageSize int `form:"pageSize" validate:"omitempty,min=1,max=100" label:"每页条数"`
 }
 
 // SetDefaults 将非正的页码和每页条数分别设为 1 和 10。
